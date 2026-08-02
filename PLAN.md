@@ -14,6 +14,7 @@
 | M7 — Alpha de combate | Completo | Primeras 15 oleadas afinadas, roles defensivos, briefing exacto y telemetría local visibles; 4 pruebas M7 |
 | M8 — Producción visual | Completo | Campo de batalla ImageGen v2, proyectiles, impactos, animación, daño urbano y movimiento reducido; 3 pruebas M8 |
 | M9 — Profundidad estratégica | Completo | Tres bonos distritales recuperables, enlace protector de comandante, HUD accesible y 5 pruebas deterministas |
+| M10 — Campo de batalla ilustrado | Completo | Mapa RTS ImageGen v3, cuatro torres raster integradas, pooling, HUD pulido, 32/32 unitarias y 10/10 E2E |
 
 ## Resumen
 
@@ -104,6 +105,14 @@ Persistencia `ceutio:v1`: mejor puntuación, máxima oleada, sonido y movimiento
    - Hacer visible cuándo una bonificación está activa, degradada o recuperada mediante reparación.
    - Añadir mecánicas específicas para comandantes y decisiones reales entre construir, mejorar, usar habilidades o reparar.
    - Aceptación: el mismo seed conserva determinismo; perder o recuperar un distrito altera una regla observable; comandantes cambian la prioridad táctica sin crear estados imposibles.
+
+11. **M10 — Campo de batalla ilustrado**
+   - Generar con ImageGen un mapa RTS mediterráneo original alineado con la cuadrícula y los tres flancos.
+   - Generar e integrar cuatro torres isométricas coherentes, con silueta, función y color propios.
+   - Sustituir la apariencia provisional de tablero vacío por terreno, caminos, costa, fortificaciones y distritos legibles.
+   - Reforzar materiales, profundidad, contraste, tarjetas de órdenes y atmósfera del HUD sin copiar recursos, nombres o layouts de ninguna franquicia.
+   - Mantener interacción, determinismo, movimiento reducido, responsive y rendimiento con oleadas densas.
+   - Aceptación: el mapa se percibe como un lugar construido; las cuatro torres generadas aparecen realmente en partida y siguen la profundidad isométrica; rutas, casillas, enemigos y edificios conservan legibilidad en los cuatro viewports objetivo.
 
 ## Pruebas obligatorias
 

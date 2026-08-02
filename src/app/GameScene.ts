@@ -44,11 +44,19 @@ import {
   pickIsoCell,
 } from '../render/iso';
 import { CEUTIO_COLORS, CEUTIO_TYPE } from '../render/theme';
+import {
+  TOWER_RASTER_ASSETS,
+  drawTowerMarker,
+  drawTowerShadow,
+  getTowerSpritePose,
+} from '../render/towerSprites';
 
 const FIXED_DELTA = 1 / 60;
 const MAX_TICKS_PER_FRAME = 8;
 const ISO_EUCLIDEAN_RANGE_SCALE = Math.SQRT2;
 const DEFENSE_TYPES: readonly DefenseType[] = ['vigia', 'bastion', 'alboran', 'nexo'];
+const ENTITY_GRAPHICS_DEPTH = 1_350;
+const TOWER_SPRITE_DEPTH_BASE = 1_000;
 
 type RuntimeMode = 'menu' | 'playing' | 'paused' | 'lost';
 type MessageTone = 'neutral' | 'positive' | 'warning' | 'danger';
@@ -205,8 +213,11 @@ export class GameScene extends Phaser.Scene {
   private targetingAbility: AbilitySlot | null = null;
   private hoveredCell: Cell | null = null;
   private reducedMotion = false;
+  private usesIllustratedBattlefield = false;
   private terrainGraphics!: Phaser.GameObjects.Graphics;
+  private towerShadowGraphics!: Phaser.GameObjects.Graphics;
   private entityGraphics!: Phaser.GameObjects.Graphics;
+  private towerOverlayGraphics!: Phaser.GameObjects.Graphics;
   private effectGraphics!: Phaser.GameObjects.Graphics;
   private phaseText!: Phaser.GameObjects.Text;
   private previousRouteRevision = -1;
@@ -214,6 +225,10 @@ export class GameScene extends Phaser.Scene {
   private projectileEffects: ProjectileEffect[] = [];
   private enemyFlashUntil = new Map<string, number>();
   private defenseActivity = new Map<string, DefenseActivity>();
+  private defenseHeading = new Map<string, number>();
+  private towerSprites = new Map<string, Phaser.GameObjects.Image>();
+  private availableTowerSprites: Phaser.GameObjects.Image[] = [];
+  private previewTowerSprite: Phaser.GameObjects.Image | null = null;
   private nextEffectId = 1;
   private lastSnapshotAt = 0;
 
@@ -224,26 +239,35 @@ export class GameScene extends Phaser.Scene {
   public preload(): void {
     this.load.image('ceutio-vista', './assets/ceutio-command-vista.png');
     this.load.image('ceutio-battlefield-v2', './assets/ceutio-battlefield-v2.png');
+    this.load.image('ceutio-battlefield-v3', './assets/ceutio-battlefield-v3.png');
+    for (const asset of Object.values(TOWER_RASTER_ASSETS)) {
+      this.load.image(asset.key, asset.path);
+    }
   }
 
   public create(): void {
     this.cameras.main.setBackgroundColor(CEUTIO_COLORS.abyss);
-    const battlefieldTexture = this.textures.exists('ceutio-battlefield-v2')
-      ? 'ceutio-battlefield-v2'
-      : 'ceutio-vista';
+    const battlefieldTexture = this.textures.exists('ceutio-battlefield-v3')
+      ? 'ceutio-battlefield-v3'
+      : this.textures.exists('ceutio-battlefield-v2')
+        ? 'ceutio-battlefield-v2'
+        : 'ceutio-vista';
+    this.usesIllustratedBattlefield = battlefieldTexture === 'ceutio-battlefield-v3';
     this.add
       .image(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, battlefieldTexture)
       .setDisplaySize(LOGICAL_WIDTH, LOGICAL_HEIGHT)
-      .setAlpha(battlefieldTexture === 'ceutio-battlefield-v2' ? 0.34 : 0.2)
-      .setTint(battlefieldTexture === 'ceutio-battlefield-v2' ? 0xb6d5ce : 0x7aa2ad)
+      .setAlpha(this.usesIllustratedBattlefield ? 0.92 : battlefieldTexture === 'ceutio-battlefield-v2' ? 0.34 : 0.2)
+      .setTint(this.usesIllustratedBattlefield ? 0xffffff : battlefieldTexture === 'ceutio-battlefield-v2' ? 0xb6d5ce : 0x7aa2ad)
       .setDepth(-100);
 
     const veil = this.add.graphics().setDepth(-90);
-    veil.fillStyle(CEUTIO_COLORS.abyss, 0.62);
+    veil.fillStyle(CEUTIO_COLORS.abyss, this.usesIllustratedBattlefield ? 0.22 : 0.62);
     veil.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     this.terrainGraphics = this.add.graphics().setDepth(0);
-    this.entityGraphics = this.add.graphics().setDepth(1000);
+    this.towerShadowGraphics = this.add.graphics().setDepth(900);
+    this.entityGraphics = this.add.graphics().setDepth(ENTITY_GRAPHICS_DEPTH);
+    this.towerOverlayGraphics = this.add.graphics().setDepth(1_850);
     this.effectGraphics = this.add.graphics().setDepth(2000);
     this.phaseText = this.add
       .text(LOGICAL_WIDTH / 2, 52, '', {
@@ -329,6 +353,8 @@ export class GameScene extends Phaser.Scene {
     this.projectileEffects = [];
     this.enemyFlashUntil.clear();
     this.defenseActivity.clear();
+    this.defenseHeading.clear();
+    this.releaseAllTowerSprites();
     this.previousRouteRevision = -1;
     this.drawStaticBoard();
     this.bridge.onMessage('Operación iniciada. Siete segundos para desplegar.', 'neutral');
@@ -384,6 +410,7 @@ export class GameScene extends Phaser.Scene {
     this.selectedDefenseType = type;
     this.selectedDefenseId = null;
     this.targetingAbility = null;
+    this.drawStaticBoard();
     this.bridge.onMessage(
       `${type.toUpperCase()} seleccionado // ${DEFENSE_CONFIG[type].placementCost} créditos`,
       'neutral',
@@ -406,6 +433,7 @@ export class GameScene extends Phaser.Scene {
     this.targetingAbility = slot;
     this.selectedDefenseType = null;
     this.selectedDefenseId = null;
+    this.drawStaticBoard();
     this.bridge.onMessage(
       slot === 'Q' ? 'Selecciona el centro del pulso EMP.' : 'Selecciona el flanco para la barrera.',
       'neutral',
@@ -432,6 +460,7 @@ export class GameScene extends Phaser.Scene {
   public cancelOrder(): void {
     this.selectedDefenseType = null;
     this.targetingAbility = null;
+    this.drawStaticBoard();
     this.emitSnapshot(true);
   }
 
@@ -560,6 +589,7 @@ export class GameScene extends Phaser.Scene {
           const firstPoint = gridToScreen(firstTarget.position);
           heading = Math.atan2(firstPoint.y - point.y, firstPoint.x - point.x);
           this.defenseActivity.set(defense.id, { until: now + 150, heading });
+          this.defenseHeading.set(defense.id, heading);
         }
         for (const enemy of targets) {
           const targetBase = gridToScreen(enemy.position);
@@ -682,6 +712,7 @@ export class GameScene extends Phaser.Scene {
     }
     const businessKeys = new Set(this.state.businesses.map((business) => `${business.cell.x}:${business.cell.y}`));
     const entryKeys = new Set(this.state.lanes.map((lane) => `${lane.spawn.x}:${lane.spawn.y}`));
+    const placementActive = this.selectedDefenseType !== null;
 
     for (let sum = 0; sum < this.state.grid.width + this.state.grid.height - 1; sum += 1) {
       for (let x = 0; x < this.state.grid.width; x += 1) {
@@ -697,7 +728,21 @@ export class GameScene extends Phaser.Scene {
               : 'buildable';
         drawTerrainDiamond(this.terrainGraphics, gridToScreen({ x, y }), {
           kind,
-          alpha: kind === 'buildable' ? 0.72 : 0.94,
+          alpha: this.usesIllustratedBattlefield
+            ? kind === 'buildable'
+              ? placementActive
+                ? 0.3
+                : 0.16
+              : kind === 'street'
+                ? placementActive
+                  ? 0.34
+                  : 0.26
+                : kind === 'business'
+                  ? 0.42
+                  : 0.56
+            : kind === 'buildable'
+              ? 0.72
+              : 0.94,
         });
       }
     }
@@ -706,7 +751,14 @@ export class GameScene extends Phaser.Scene {
       drawRouteIndicator(
         this.terrainGraphics,
         this.state.routeCache.routes[lane.id].map((cell) => gridToScreen(cell)),
-        { alpha: 0.32, thickness: 1, dashLength: 4, gap: 8, phase, showEndpoints: true },
+        {
+          alpha: this.usesIllustratedBattlefield ? 0.46 : 0.32,
+          thickness: this.usesIllustratedBattlefield ? 1.35 : 1,
+          dashLength: 4,
+          gap: 8,
+          phase,
+          showEndpoints: true,
+        },
       );
     }
   }
@@ -714,7 +766,10 @@ export class GameScene extends Phaser.Scene {
   private renderDynamic(now: number): void {
     if (!this.entityGraphics || !this.effectGraphics) return;
     this.entityGraphics.clear();
+    this.towerShadowGraphics.clear();
+    this.towerOverlayGraphics.clear();
     this.effectGraphics.clear();
+    this.previewTowerSprite?.setVisible(false).setActive(false);
 
     const selected = this.state.defenses.find((defense) => defense.id === this.selectedDefenseId);
     if (selected !== undefined) this.drawSelectionRange(selected);
@@ -738,21 +793,36 @@ export class GameScene extends Phaser.Scene {
         }),
       });
     }
+    const activeDefenseIds = new Set(this.state.defenses.map((defense) => defense.id));
+    this.releaseUnusedTowerSprites(activeDefenseIds);
     for (const defense of this.state.defenses) {
       const point = gridToScreen(defense.cell);
       const activity = this.defenseActivity.get(defense.id);
       const firingKick = activity === undefined ? 0 : Math.max(0, (activity.until - now) / 150);
-      items.push({
-        depth: getIsoDepth(defense.cell, 16),
-        draw: () => drawTower(this.entityGraphics, defense.type, { x: point.x, y: point.y - 4 }, {
+      const aimAngle = activity?.heading ?? this.defenseHeading.get(defense.id);
+      const usesRaster = this.syncTowerSprite(defense, point, aimAngle, firingKick);
+      if (usesRaster) {
+        const markerOptions = {
           level: defense.level,
           selected: defense.id === this.selectedDefenseId,
           pulse: (this.state.tick % 90) / 90,
-          aimAngle: activity?.heading,
-          activity: firingKick,
           reducedMotion: this.reducedMotion,
-        }),
-      });
+        } as const;
+        drawTowerShadow(this.towerShadowGraphics, defense.type, point, markerOptions);
+        drawTowerMarker(this.towerOverlayGraphics, defense.type, point, markerOptions);
+      } else {
+        items.push({
+          depth: getIsoDepth(defense.cell, 16),
+          draw: () => drawTower(this.entityGraphics, defense.type, { x: point.x, y: point.y - 4 }, {
+            level: defense.level,
+            selected: defense.id === this.selectedDefenseId,
+            pulse: (this.state.tick % 90) / 90,
+            aimAngle,
+            activity: firingKick,
+            reducedMotion: this.reducedMotion,
+          }),
+        });
+      }
     }
     for (const enemy of this.state.enemies) {
       const point = gridToScreen(enemy.position);
@@ -790,10 +860,12 @@ export class GameScene extends Phaser.Scene {
         selected: true,
       });
       if (this.selectedDefenseType !== null) {
-        drawTower(this.entityGraphics, this.selectedDefenseType, { x: point.x, y: point.y - 4 }, {
-          alpha: 0.55,
-          pulse: (this.state.tick % 60) / 60,
-        });
+        if (!this.syncPreviewTowerSprite(this.selectedDefenseType, point)) {
+          drawTower(this.entityGraphics, this.selectedDefenseType, { x: point.x, y: point.y - 4 }, {
+            alpha: 0.55,
+            pulse: (this.state.tick % 60) / 60,
+          });
+        }
       }
     }
 
@@ -832,6 +904,9 @@ export class GameScene extends Phaser.Scene {
     for (const [defenseId, activity] of this.defenseActivity) {
       if (activity.until <= now) this.defenseActivity.delete(defenseId);
     }
+    for (const defenseId of this.defenseHeading.keys()) {
+      if (!activeDefenseIds.has(defenseId)) this.defenseHeading.delete(defenseId);
+    }
 
     const preview = previewNextWave(this.state);
     const phase = this.state.wave.phase === 'rest'
@@ -866,6 +941,86 @@ export class GameScene extends Phaser.Scene {
         reducedMotion: this.reducedMotion,
       });
     }
+  }
+
+  private syncTowerSprite(
+    defense: Defense,
+    point: { readonly x: number; readonly y: number },
+    aimAngle: number | undefined,
+    activity: number,
+  ): boolean {
+    const asset = TOWER_RASTER_ASSETS[defense.type];
+    if (!this.textures.exists(asset.key)) return false;
+
+    let sprite = this.towerSprites.get(defense.id);
+    if (sprite === undefined) {
+      sprite = this.availableTowerSprites.pop() ?? this.add.image(0, 0, asset.key);
+      this.towerSprites.set(defense.id, sprite);
+    }
+    if (sprite.texture.key !== asset.key) sprite.setTexture(asset.key);
+
+    const pose = getTowerSpritePose(defense.type, {
+      level: defense.level,
+      aimAngle,
+      activity,
+      reducedMotion: this.reducedMotion,
+    });
+    const sourceSize = Math.max(1, sprite.width, sprite.height);
+    sprite
+      .setActive(true)
+      .setVisible(true)
+      .setOrigin(0.5, 0.88)
+      .setPosition(point.x + pose.offsetX, point.y + pose.offsetY)
+      .setScale(pose.displaySize / sourceSize)
+      .setRotation(pose.rotation)
+      .setFlipX(pose.flipX)
+      .setAlpha(pose.alpha)
+      .setDepth(TOWER_SPRITE_DEPTH_BASE + getIsoDepth(defense.cell, 16));
+    sprite.setData('defenseId', defense.id);
+    sprite.setData('defenseType', defense.type);
+    return true;
+  }
+
+  private syncPreviewTowerSprite(
+    type: DefenseType,
+    point: { readonly x: number; readonly y: number },
+  ): boolean {
+    const asset = TOWER_RASTER_ASSETS[type];
+    if (!this.textures.exists(asset.key)) return false;
+    const sprite = this.previewTowerSprite ?? this.add.image(0, 0, asset.key);
+    this.previewTowerSprite = sprite;
+    if (sprite.texture.key !== asset.key) sprite.setTexture(asset.key);
+    const pose = getTowerSpritePose(type, { alpha: 0.62, reducedMotion: this.reducedMotion });
+    const sourceSize = Math.max(1, sprite.width, sprite.height);
+    sprite
+      .setActive(true)
+      .setVisible(true)
+      .setOrigin(0.5, 0.88)
+      .setPosition(point.x, point.y + pose.offsetY)
+      .setScale(pose.displaySize / sourceSize)
+      .setRotation(0)
+      .setFlipX(false)
+      .setAlpha(pose.alpha)
+      .setDepth(1_840);
+    return true;
+  }
+
+  private releaseUnusedTowerSprites(activeDefenseIds: ReadonlySet<string>): void {
+    for (const [defenseId, sprite] of this.towerSprites) {
+      if (activeDefenseIds.has(defenseId)) continue;
+      this.towerSprites.delete(defenseId);
+      sprite.setVisible(false).setActive(false);
+      this.availableTowerSprites.push(sprite);
+    }
+  }
+
+  private releaseAllTowerSprites(): void {
+    for (const sprite of this.towerSprites.values()) {
+      sprite.setVisible(false).setActive(false);
+      this.availableTowerSprites.push(sprite);
+    }
+    this.towerSprites.clear();
+    this.previewTowerSprite?.setVisible(false).setActive(false);
   }
 
   private emitSnapshot(force: boolean): void {
