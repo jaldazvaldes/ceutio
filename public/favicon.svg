@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CEUTIO beacon mark">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#0b1f33"/>
+      <stop offset="1" stop-color="#0e6d7c"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#sea)"/>
+  <path d="M32 8 54 21 32 34 10 21Z" fill="#102f46" stroke="#58d8da" stroke-width="2"/>
+  <path d="M32 21 52 33 32 45 12 33Z" fill="#0c2236" stroke="#2b8793" stroke-width="2"/>
+  <circle cx="32" cy="31" r="8" fill="#ffbe5c"/>
+  <circle cx="32" cy="31" r="3" fill="#fff2c7"/>
+  <path d="M32 39v15M23 54h18" stroke="#58d8da" stroke-width="4" stroke-linecap="round"/>
+</svg>
+

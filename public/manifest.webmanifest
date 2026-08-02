@@ -1,0 +1,17 @@
+{
+  "name": "CEUTIO",
+  "short_name": "CEUTIO",
+  "description": "Isometric endless-survival tower defense in an alternate near-future Ceuta.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#06111f",
+  "theme_color": "#0b1f33",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
+

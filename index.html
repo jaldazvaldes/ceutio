@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#071318" />
+    <meta
+      name="description"
+      content="CEUTIO, defensa táctica del Estrecho en una Ceuta alternativa de futuro cercano."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <title>CEUTIO — Bastión del Estrecho</title>
+  </head>
+  <body>
+    <noscript>
+      <p class="noscript-message">CEUTIO necesita JavaScript para ejecutar la simulación táctica.</p>
+    </noscript>
+
+    <main id="app" class="app-viewport">
+      <section id="game-shell" class="game-shell" aria-label="CEUTIO — Bastión del Estrecho">
+        <div id="game-stage" class="game-stage" aria-label="Mapa táctico de Ceuta">
+          <div id="game-canvas" class="game-canvas" aria-hidden="true">
+            <div class="stage-placeholder" aria-hidden="true">
+              <span class="stage-placeholder__beacon"></span>
+              <span class="stage-placeholder__label">ENLACE CARTOGRÁFICO</span>
+            </div>
+          </div>
+          <div class="stage-vignette" aria-hidden="true"></div>
+        </div>
+
+        <header id="top-hud" class="top-hud" aria-label="Estado de la operación">
+          <div class="brand-lockup" aria-label="CEUTIO Bastión del Estrecho">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="brand-copy">
+              <strong>CEUTIO</strong>
+              <small>Bastión del Estrecho</small>
+            </span>
+          </div>
+
+          <dl class="resource-strip">
+            <div class="resource resource--credits">
+              <dt>Créditos</dt>
+              <dd id="hud-credits">000</dd>
+            </div>
+            <div class="resource">
+              <dt>Oleada</dt>
+              <dd id="hud-wave">00</dd>
+            </div>
+            <div class="resource">
+              <dt>Puntuación</dt>
+              <dd id="hud-score">000000</dd>
+            </div>
+            <div class="resource resource--integrity">
+              <dt>Integridad urbana</dt>
+              <dd>
+                <span id="hud-integrity">100%</span>
+                <progress id="hud-integrity-meter" max="100" value="100">100%</progress>
+              </dd>
+            </div>
+          </dl>
+
+          <nav class="system-actions" aria-label="Controles del sistema">
+            <button
+              id="speed-button"
+              class="icon-button speed-button"
+              type="button"
+              data-tooltip="Alternar velocidad de simulación (Espacio)"
+              aria-label="Velocidad de simulación: normal"
+            >
+              <span aria-hidden="true">×<b id="speed-value">1</b></span>
+            </button>
+            <button
+              id="audio-button"
+              class="icon-button"
+              type="button"
+              data-tooltip="Activar o silenciar audio"
+              aria-label="Silenciar audio"
+              aria-pressed="true"
+            >
+              <span class="audio-icon" aria-hidden="true"></span>
+            </button>
+            <button
+              id="settings-button"
+              class="icon-button"
+              type="button"
+              data-tooltip="Abrir ajustes"
+              aria-label="Abrir ajustes"
+            >
+              <span class="settings-icon" aria-hidden="true"></span>
+            </button>
+            <button
+              id="pause-button"
+              class="icon-button"
+              type="button"
+              data-tooltip="Pausar operación (Esc)"
+              aria-label="Pausar operación"
+            >
+              <span class="pause-icon" aria-hidden="true"></span>
+            </button>
+          </nav>
+        </header>
+
+        <aside id="city-panel" class="city-panel tactical-panel" aria-labelledby="city-panel-title">
+          <header class="panel-heading">
+            <div>
+              <span class="eyebrow">Red civil</span>
+              <h2 id="city-panel-title">Pulso urbano</h2>
+            </div>
+            <span class="signal-chip"><i aria-hidden="true"></i>Enlace</span>
+          </header>
+
+          <dl class="city-summary">
+            <div>
+              <dt>Ingreso / ciclo</dt>
+              <dd id="city-income">+0</dd>
+            </div>
+            <div>
+              <dt>Distritos activos</dt>
+              <dd id="city-active-businesses">6/6</dd>
+            </div>
+          </dl>
+
+          <ul id="business-list" class="business-list" aria-label="Negocios de la ciudad"></ul>
+
+          <div id="city-status" class="city-status" data-tone="neutral">
+            <span class="city-status__pulse" aria-hidden="true"></span>
+            <p><strong>Red estable</strong><span id="city-status-message">Todos los nodos responden.</span></p>
+          </div>
+        </aside>
+
+        <section id="selection-panel" class="selection-panel tactical-panel" aria-live="polite">
+          <span class="eyebrow">Canal táctico</span>
+          <strong id="selection-title">Sin selección</strong>
+          <span id="selection-detail">Elige una defensa o inspecciona el mapa.</span>
+        </section>
+
+        <section id="command-deck" class="command-deck" aria-label="Mazo de órdenes tácticas">
+          <div class="deck-section deck-section--defenses">
+            <header class="deck-heading">
+              <span>Despliegue</span>
+              <small id="placement-status">Selecciona una defensa</small>
+            </header>
+            <div class="defense-grid" role="group" aria-label="Defensas disponibles">
+              <button
+                id="defense-vigia-button"
+                class="command-card"
+                type="button"
+                data-defense="vigia"
+                data-tooltip="Vigía: respuesta rápida contra objetivos ligeros. Tecla 1."
+                aria-pressed="false"
+              >
+                <span class="command-card__key" aria-hidden="true">1</span>
+                <span class="command-card__glyph command-card__glyph--vigia" aria-hidden="true"></span>
+                <span class="command-card__copy"><strong>Vigía</strong><small>Respuesta rápida</small></span>
+                <span class="command-card__cost"><i aria-hidden="true"></i><b data-role="cost">80</b></span>
+              </button>
+              <button
+                id="defense-bastion-button"
+                class="command-card"
+                type="button"
+                data-defense="bastion"
+                data-tooltip="Bastión: impacto pesado y largo alcance. Tecla 2."
+                aria-pressed="false"
+              >
+                <span class="command-card__key" aria-hidden="true">2</span>
+                <span class="command-card__glyph command-card__glyph--bastion" aria-hidden="true"></span>
+                <span class="command-card__copy"><strong>Bastión</strong><small>Impacto pesado</small></span>
+                <span class="command-card__cost"><i aria-hidden="true"></i><b data-role="cost">140</b></span>
+              </button>
+              <button
+                id="defense-alboran-button"
+                class="command-card"
+                type="button"
+                data-defense="alboran"
+                data-tooltip="Alborán: ralentiza grupos en un área. Tecla 3."
+                aria-pressed="false"
+              >
+                <span class="command-card__key" aria-hidden="true">3</span>
+                <span class="command-card__glyph command-card__glyph--alboran" aria-hidden="true"></span>
+                <span class="command-card__copy"><strong>Alborán</strong><small>Control de área</small></span>
+                <span class="command-card__cost"><i aria-hidden="true"></i><b data-role="cost">120</b></span>
+              </button>
+              <button
+                id="defense-nexo-button"
+                class="command-card"
+                type="button"
+                data-defense="nexo"
+                data-tooltip="Nexo: amplifica defensas cercanas. Tecla 4."
+                aria-pressed="false"
+              >
+                <span class="command-card__key" aria-hidden="true">4</span>
+                <span class="command-card__glyph command-card__glyph--nexo" aria-hidden="true"></span>
+                <span class="command-card__copy"><strong>Nexo</strong><small>Soporte de red</small></span>
+                <span class="command-card__cost"><i aria-hidden="true"></i><b data-role="cost">160</b></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="deck-section deck-section--abilities">
+            <header class="deck-heading"><span>Protocolos</span><small>Respuesta inmediata</small></header>
+            <div class="ability-grid" role="group" aria-label="Habilidades disponibles">
+              <button
+                id="ability-emp-button"
+                class="ability-button"
+                type="button"
+                data-ability="emp"
+                data-tooltip="Pulso EMP: desactiva temporalmente a los hostiles. Tecla Q."
+              >
+                <span class="ability-button__cooldown" data-role="cooldown" aria-hidden="true"></span>
+                <span class="ability-button__key" aria-hidden="true">Q</span>
+                <span class="ability-button__icon ability-button__icon--emp" aria-hidden="true"></span>
+                <span><strong>EMP</strong><small data-role="state">Listo</small></span>
+              </button>
+              <button
+                id="ability-barrier-button"
+                class="ability-button"
+                type="button"
+                data-ability="barrier"
+                data-tooltip="Barrera: refuerza temporalmente un acceso. Tecla W."
+              >
+                <span class="ability-button__cooldown" data-role="cooldown" aria-hidden="true"></span>
+                <span class="ability-button__key" aria-hidden="true">W</span>
+                <span class="ability-button__icon ability-button__icon--barrier" aria-hidden="true"></span>
+                <span><strong>Barrera</strong><small data-role="state">Listo</small></span>
+              </button>
+              <button
+                id="ability-repair-button"
+                class="ability-button"
+                type="button"
+                data-ability="repair"
+                data-tooltip="Reparación de emergencia: restaura la red urbana. Tecla E."
+              >
+                <span class="ability-button__cooldown" data-role="cooldown" aria-hidden="true"></span>
+                <span class="ability-button__key" aria-hidden="true">E</span>
+                <span class="ability-button__icon ability-button__icon--repair" aria-hidden="true"></span>
+                <span><strong>Reparar</strong><small data-role="state">Listo</small></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="deck-section deck-section--orders" role="group" aria-label="Órdenes de unidad">
+            <header class="deck-heading"><span>Unidad</span><small>Selección actual</small></header>
+            <div class="order-grid">
+              <button id="upgrade-button" class="order-button" type="button" data-tooltip="Mejorar defensa seleccionada (U)" disabled>
+                <kbd>U</kbd><span><strong>Mejorar</strong><small id="upgrade-cost">—</small></span>
+              </button>
+              <button id="sell-button" class="order-button" type="button" data-tooltip="Vender defensa seleccionada (X)" disabled>
+                <kbd>X</kbd><span><strong>Vender</strong><small id="sell-value">—</small></span>
+              </button>
+              <button id="cancel-button" class="order-button order-button--quiet" type="button" data-tooltip="Cancelar orden actual (Esc)">
+                <kbd>Esc</kbd><span><strong>Cancelar</strong><small>Orden</small></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+        <section id="menu-overlay" class="overlay overlay--menu is-open" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+          <div class="menu-atmosphere" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="overlay-card title-card">
+            <span class="title-card__kicker">PROTOCOLO / ESTRECHO 7</span>
+            <div class="title-emblem" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h1 id="menu-title">CEUTIO</h1>
+            <p class="title-card__subtitle">Bastión del Estrecho</p>
+            <p class="title-card__briefing">
+              La ciudad mantiene tres accesos abiertos. Despliega la red, protege sus negocios y resiste cada nueva oleada.
+            </p>
+            <div class="menu-actions">
+              <button id="start-button" class="primary-button" type="button"><span>Iniciar operación</span><kbd>Enter</kbd></button>
+              <button id="menu-help-button" class="secondary-button" type="button">Manual táctico</button>
+              <button id="menu-settings-button" class="secondary-button" type="button">Ajustes</button>
+            </div>
+            <div class="menu-records" aria-label="Récord local">
+              <span><small>Mejor puntuación</small><strong id="menu-best-score">000000</strong></span>
+              <i aria-hidden="true"></i>
+              <span><small>Máxima oleada</small><strong id="menu-max-wave">00</strong></span>
+            </div>
+          </div>
+          <p class="menu-footer">SISTEMA LOCAL // SIN CONEXIÓN EXTERNA // CEUTA A-27</p>
+        </section>
+
+        <section id="pause-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+          <div class="overlay-card compact-card">
+            <span class="eyebrow">Simulación detenida</span>
+            <h2 id="pause-title">Operación en pausa</h2>
+            <p>La red queda congelada. Ninguna oleada avanzará hasta reanudar.</p>
+            <div class="overlay-statline">
+              <span><small>Oleada</small><strong id="pause-wave">00</strong></span>
+              <span><small>Puntuación</small><strong id="pause-score">000000</strong></span>
+            </div>
+            <div class="stacked-actions">
+              <button id="resume-button" class="primary-button" type="button"><span>Reanudar</span><kbd>Esc</kbd></button>
+              <button id="pause-settings-button" class="secondary-button" type="button">Ajustes</button>
+              <button id="pause-restart-button" class="secondary-button secondary-button--danger" type="button">Reiniciar operación</button>
+              <button id="pause-menu-button" class="text-button" type="button">Volver al centro de mando</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="settings-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+          <div class="overlay-card settings-card">
+            <span class="eyebrow">Preferencias locales</span>
+            <h2 id="settings-title">Ajustes del sistema</h2>
+            <div class="settings-list">
+              <label class="setting-row" for="audio-setting">
+                <span><strong>Audio táctico</strong><small>Efectos y señales de la operación.</small></span>
+                <span class="switch"><input id="audio-setting" type="checkbox" checked /><i aria-hidden="true"></i></span>
+              </label>
+              <label class="setting-row" for="motion-setting">
+                <span><strong>Movimiento reducido</strong><small>Suaviza pulsos, barridos y vibraciones.</small></span>
+                <span class="switch"><input id="motion-setting" type="checkbox" /><i aria-hidden="true"></i></span>
+              </label>
+            </div>
+            <p class="settings-note">Las preferencias y los récords se guardan únicamente en este navegador.</p>
+            <button id="settings-close-button" class="primary-button" type="button"><span>Guardar y volver</span></button>
+          </div>
+        </section>
+
+        <section id="help-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+          <div class="overlay-card help-card">
+            <span class="eyebrow">Archivo de mando</span>
+            <h2 id="help-title">Manual táctico</h2>
+            <div class="help-grid">
+              <section>
+                <h3>Despliegue</h3>
+                <p>Escoge una defensa y selecciona una casilla libre. Ninguna construcción puede cerrar todos los accesos.</p>
+                <dl class="key-list">
+                  <div><dt><kbd>1–4</kbd></dt><dd>Elegir defensa</dd></div>
+                  <div><dt><kbd>U</kbd></dt><dd>Mejorar selección</dd></div>
+                  <div><dt><kbd>X</kbd></dt><dd>Vender selección</dd></div>
+                </dl>
+              </section>
+              <section>
+                <h3>Protocolos</h3>
+                <p>Las habilidades cubren los tres flancos. Espera a que su anillo de recarga vuelva a estar completo.</p>
+                <dl class="key-list">
+                  <div><dt><kbd>Q</kbd></dt><dd>Pulso EMP</dd></div>
+                  <div><dt><kbd>W</kbd></dt><dd>Barrera</dd></div>
+                  <div><dt><kbd>E</kbd></dt><dd>Reparación</dd></div>
+                </dl>
+              </section>
+              <section>
+                <h3>Operación</h3>
+                <p>Los negocios dañados reducen los ingresos. Repáralos antes de que la integridad urbana llegue a cero.</p>
+                <dl class="key-list">
+                  <div><dt><kbd>Espacio</kbd></dt><dd>Cambiar velocidad</dd></div>
+                  <div><dt><kbd>Esc</kbd></dt><dd>Cancelar o pausar</dd></div>
+                </dl>
+              </section>
+            </div>
+            <button id="help-close-button" class="primary-button" type="button"><span>Entendido</span></button>
+          </div>
+        </section>
+
+        <section id="result-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+          <div class="overlay-card result-card">
+            <span class="eyebrow">Enlace urbano perdido</span>
+            <h2 id="result-title">La ciudad ha caído</h2>
+            <p id="result-reason">La integridad de la red alcanzó un nivel crítico.</p>
+            <div id="new-record-badge" class="record-badge" hidden>NUEVO RÉCORD</div>
+            <dl class="result-stats">
+              <div><dt>Puntuación</dt><dd id="result-score">000000</dd></div>
+              <div><dt>Oleada</dt><dd id="result-wave">00</dd></div>
+              <div><dt>Tiempo</dt><dd id="result-duration">00:00</dd></div>
+              <div><dt>Mejor marca</dt><dd id="result-best-score">000000</dd></div>
+            </dl>
+            <div class="stacked-actions">
+              <button id="result-restart-button" class="primary-button" type="button"><span>Nueva operación</span><kbd>Enter</kbd></button>
+              <button id="result-menu-button" class="text-button" type="button">Volver al centro de mando</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+        <div id="sr-alert" class="sr-only" role="alert" aria-atomic="true"></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
